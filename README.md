@@ -1,6 +1,6 @@
-# Projet Microservices Foyer
+# Projet Microservices Reservation
 
-Ce projet met en place une architecture microservices pour gerer un petit systeme de foyer ou de reservation avec authentification, paiements et notifications. L'idee generale est de separer chaque domaine fonctionnel dans un service autonome, avec sa propre base de donnees, puis de relier ces services via un gateway HTTP, un service discovery Consul et une messagerie RabbitMQ.
+Ce projet met en place une architecture microservices pour gerer un petit systeme de reservation avec authentification, paiements et notifications. L'idee generale est de separer chaque domaine fonctionnel dans un service autonome, avec sa propre base de donnees, puis de relier ces services via un gateway HTTP, un service discovery Consul et une messagerie RabbitMQ.
 
 ## Architecture generale
 
