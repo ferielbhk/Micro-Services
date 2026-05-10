@@ -2,16 +2,6 @@
 
 Ce projet met en place une architecture microservices pour gerer un petit systeme de foyer ou de reservation avec authentification, paiements et notifications. L'idee generale est de separer chaque domaine fonctionnel dans un service autonome, avec sa propre base de donnees, puis de relier ces services via un gateway HTTP, un service discovery Consul et une messagerie RabbitMQ.
 
-## Objectif du projet
-
-Le projet couvre les besoins suivants :
-
-- gerer les utilisateurs et l'authentification
-- creer et consulter des reservations
-- payer une reservation via Stripe
-- notifier l'utilisateur apres un paiement reussi
-- garder des services decouples mais coherents grace aux evenements
-
 ## Architecture generale
 
 L'architecture repose sur plusieurs briques complementaires :
@@ -109,64 +99,6 @@ Autrement dit :
 - le `gateway` gere le trafic applicatif
 - `docker-compose` gere l'infrastructure locale de developpement et de test
 
-### Nginx
-
-Le fichier `gateway/gateway/nginx.conf` decrit une autre facon de faire du reverse proxy, basee sur Nginx. Nginx est un serveur web / reverse proxy tres performant qui peut :
-
-- recevoir les requetes HTTP
-- les rediriger vers les services internes
-- gerer des headers de proxy
-
-Mais dans ce depot, il ne semble pas etre l'implementation active du gateway, car le Dockerfile du service `gateway` lance `uvicorn main:app`, donc le composant reellement utilise est le gateway FastAPI, pas Nginx.
-
-## Difference entre gateway, Nginx et Docker Compose
-
-### 1. Gateway
-
-Le gateway est un role fonctionnel dans l'architecture.
-
-Il sert a :
-
-- centraliser les entrees client
-- router les requetes
-- cacher les details internes des microservices
-
-On peut implementer un gateway avec plusieurs technologies : FastAPI, Nginx, Kong, Traefik, Spring Cloud Gateway, etc.
-
-### 2. Nginx
-
-Nginx est un outil technique concret.
-
-Il peut servir de :
-
-- serveur web
-- reverse proxy
-- load balancer
-- composant d'un gateway simple
-
-Donc :
-
-- `gateway` = la fonction / le concept architectural
-- `Nginx` = une technologie possible pour remplir ce role
-
-### 3. Docker Compose
-
-Docker Compose n'est pas un gateway et ne route pas les requetes applicatives.
-
-Il sert a :
-
-- demarrer plusieurs conteneurs ensemble
-- declarer leurs dependances
-- relier les reseaux
-- monter les volumes
-- injecter les variables d'environnement
-
-Donc :
-
-- `gateway` traite le trafic applicatif
-- `Nginx` peut etre un gateway ou une partie de gateway
-- `docker-compose` lance et relie l'ensemble des conteneurs
-
 ## Structure du projet
 
 ```text
@@ -212,24 +144,6 @@ Ce service gere :
 - JWT (`python-jose`)
 - RabbitMQ (`aio-pika`)
 
-### Endpoints principaux
-
-- `POST /auth/signup`
-- `POST /auth/signin`
-- `GET /users`
-- `POST /users`
-- `GET /users/{user_id}`
-- `PUT /users/{user_id}`
-- `DELETE /users/{user_id}`
-- `GET /internal/users-snapshot`
-- `GET /health`
-
-### Particularites
-
-- seuls les admins peuvent lister tous les utilisateurs ou creer/supprimer un utilisateur directement
-- un utilisateur standard peut lire ou modifier son propre profil
-- les evenements `UserCreated`, `UserUpdated`, `UserDeleted` sont publies sur `user.events`
-
 ## 2. `reservation-service`
 
 ### Responsabilite
@@ -249,24 +163,6 @@ Ce service gere :
 - JWT
 - RabbitMQ
 - `httpx` pour les appels internes
-
-### Endpoints principaux
-
-- `POST /reservations`
-- `GET /reservations`
-- `GET /reservations/{reservation_id}`
-- `PUT /reservations/{reservation_id}`
-- `DELETE /reservations/{reservation_id}`
-- `GET /users-snapshot`
-- `GET /internal/reservations/{reservation_id}`
-- `PATCH /internal/reservations/{reservation_id}/mark-paid`
-- `GET /health`
-
-### Particularites
-
-- il charge un snapshot complet des utilisateurs au demarrage
-- il consomme les evenements utilisateur pour maintenir `users_snapshot`
-- il consomme `PaymentSucceeded` pour marquer certaines reservations comme payees
 
 ## 3. `payment-service`
 
@@ -323,57 +219,6 @@ Ce service gere :
 - il envoie un email de confirmation
 - en mode `NOTIFICATION_DRY_RUN=true`, il loggue l'action au lieu d'envoyer vraiment le mail
 
-## 5. `gateway`
-
-### Responsabilite
-
-Le gateway expose un point d'entree unique sur le port `8000` et route :
-
-- `/auth` et `/users` vers `user-service`
-- `/reservations` vers `reservation-service`
-- `/payments` vers `payment-service`
-
-
-## 6. `rabbitmq`
-
-### Responsabilite
-
-RabbitMQ assure la communication evenementielle entre services :
-
-- publication des evenements utilisateur
-- publication des evenements de paiement
-- consommation par les services interesses
-
-## Bases de donnees
-
-Chaque microservice metier a sa propre base :
-
-| Service | SGBD | Port hote |
-| --- | --- | --- |
-| `user-service` | PostgreSQL 15 | `5432` |
-| `reservation-service` | MySQL 8 | `3306` |
-| `payment-service` | MariaDB 11.4 | `3307` |
-
-Cette separation est importante en microservices :
-
-- chaque service gere son schema
-- chaque service peut evoluer independamment
-- on evite une base partagee trop couplee
-
-## Ports exposes
-
-| Composant | Port hote | Port conteneur |
-| --- | --- | --- |
-| `gateway` | `8000` | `8000` |
-| `user-service` | `8001` | `8000` |
-| `reservation-service` | `8002` | `8000` |
-| `payment-service` | `8003` | `8000` |
-| `consul` | `8500` | `8500` |
-| `rabbitmq` | `5672` | `5672` |
-| `rabbitmq-management` | `15672` | `15672` |
-| `user-db` | `5432` | `5432` |
-| `reservation-db` | `3306` | `3306` |
-| `payment-db` | `3307` | `3306` |
 
 ## Variables d'environnement importantes
 
