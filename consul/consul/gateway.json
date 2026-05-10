@@ -1,0 +1,12 @@
+{
+  "service": {
+    "name": "gateway",
+    "tags": ["api-gateway"],
+    "address": "gateway",
+    "port": 8000,
+    "check": {
+      "http": "http://gateway:8000/health",
+      "interval": "10s"
+    }
+  }
+}

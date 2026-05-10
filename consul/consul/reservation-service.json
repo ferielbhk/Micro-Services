@@ -1,0 +1,15 @@
+{
+  "service": {
+    "id": "reservation-service-1",
+    "name": "reservation-service",
+    "address": "reservation-service",
+    "port": 8000,
+    "check": {
+      "id": "reservation-service-health",
+      "name": "Reservation Service Health Check",
+      "http": "http://reservation-service:8000/health",
+      "interval": "10s",
+      "timeout": "1s"
+    }
+  }
+}

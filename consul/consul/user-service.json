@@ -1,0 +1,15 @@
+{
+  "service": {
+    "id": "user-service-1",
+    "name": "user-service",
+    "address": "user-service",
+    "port": 8000,
+    "check": {
+      "id": "user-service-health",
+      "name": "User Service Health Check",
+      "http": "http://user-service:8000/health",
+      "interval": "10s",
+      "timeout": "1s"
+    }
+  }
+}

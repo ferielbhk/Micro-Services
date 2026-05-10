@@ -1,0 +1,15 @@
+{
+  "service": {
+    "id": "payment-service-1",
+    "name": "payment-service",
+    "address": "payment-service",
+    "port": 8000,
+    "check": {
+      "id": "payment-service-health",
+      "name": "Payment Service Health Check",
+      "http": "http://payment-service:8000/health",
+      "interval": "10s",
+      "timeout": "1s"
+    }
+  }
+}

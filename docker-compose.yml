@@ -1,0 +1,210 @@
+version: "3.9"
+
+services:
+  consul:
+    image: hashicorp/consul:1.16
+    container_name: consul
+    command: >
+      consul agent -dev -client=0.0.0.0 -config-dir=/consul/config
+    ports:
+      - "8500:8500"
+    volumes:
+      - ./consul:/consul/config
+    networks:
+      - foyer-net
+    healthcheck:
+      test: ["CMD", "consul", "info"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  user-service:
+    build:
+      context: ./user-service
+    container_name: user-service
+    env_file:
+      - ./.env
+    environment:
+      - DATABASE_URL=postgresql+psycopg2://postgres:postgres@user-db:5432/userdb
+    ports:
+      - "8001:8000"
+    depends_on:
+      consul:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      user-db:
+        condition: service_healthy
+    networks:
+      - foyer-net
+
+  user-db:
+    image: postgres:15
+    container_name: user-db
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=userdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - user_db_data:/var/lib/postgresql/data
+    networks:
+      - foyer-net
+    depends_on:
+      consul:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d userdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  reservation-service:
+    build:
+      context: ./reservation-service
+    container_name: reservation-service
+    env_file:
+      - ./.env
+    environment:
+      - DATABASE_URL=mysql+pymysql://reservation:reservation@reservation-db:3306/reservationdb
+    ports:
+      - "8002:8000"
+    depends_on:
+      consul:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      reservation-db:
+        condition: service_healthy
+    networks:
+      - foyer-net
+
+  payment-service:
+    build:
+      context: ./payment-service
+    container_name: payment-service
+    env_file:
+      - ./.env
+    environment:
+      - DATABASE_URL=mysql+pymysql://payment:payment@payment-db:3306/paymentdb
+      - RESERVATION_SERVICE_URL=http://reservation-service:8000
+    ports:
+      - "8003:8000"
+    depends_on:
+      consul:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      payment-db:
+        condition: service_healthy
+    networks:
+      - foyer-net
+
+  reservation-db:
+    image: mysql:8.0
+    container_name: reservation-db
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=reservationdb
+      - MYSQL_USER=reservation
+      - MYSQL_PASSWORD=reservation
+    ports:
+      - "3306:3306"
+    volumes:
+      - reservation_db_data:/var/lib/mysql
+    networks:
+      - foyer-net
+    depends_on:
+      consul:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  payment-db:
+    image: mariadb:11.4
+    container_name: payment-db
+    environment:
+      - MARIADB_ROOT_PASSWORD=root
+      - MARIADB_DATABASE=paymentdb
+      - MARIADB_USER=payment
+      - MARIADB_PASSWORD=payment
+    ports:
+      - "3307:3306"
+    volumes:
+      - payment_db_data:/var/lib/mysql
+    networks:
+      - foyer-net
+    depends_on:
+      consul:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -uroot -proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - foyer-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  notification-service:
+    build: ./notification-service
+    container_name: notification-service
+    env_file:
+      - ./.env
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+    networks:
+      - foyer-net
+  
+  gateway:
+    build:
+      context: ./gateway
+    container_name: gateway
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./.env
+    depends_on:
+      consul:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+      reservation-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+    networks:
+      - foyer-net
+
+
+networks:
+  foyer-net:
+    driver: bridge
+
+volumes:
+  user_db_data:
+  reservation_db_data:
+  payment_db_data:
